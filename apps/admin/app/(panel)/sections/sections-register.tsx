@@ -98,7 +98,7 @@ export function SectionsRegister({ sections }: { sections: Row[] }) {
         }}
       />
       <p className="mt-4 text-sm text-ink-soft">
-        Boş bölümler (ör. metni olmayan Hakkımda) görünür olsa bile sitede çizilmez.
+        Boş bölümler (ör. metni olmayan Hakkımda) görünür olsa bile sitede gösterilmez.
       </p>
     </div>
   );

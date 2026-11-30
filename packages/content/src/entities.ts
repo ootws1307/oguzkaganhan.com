@@ -73,7 +73,7 @@ export const contactKinds = ["email", "github", "linkedin", "x", "website", "oth
 export const contactLinkInputSchema = z.object({
   kind: z.enum(contactKinds),
   label: z.string().trim().min(1).max(60),
-  url: z.string().trim().min(1).max(300),
+  url: z.string().trim().min(1).max(300).regex(/^\S+$/, "Adreste boşluk olamaz."),
   is_visible: z.boolean(),
 });
 export type ContactLinkInput = z.infer<typeof contactLinkInputSchema>;

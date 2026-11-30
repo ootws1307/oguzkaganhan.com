@@ -43,7 +43,9 @@ export function SettingsForm({ initial }: { initial: SiteSettingsInput }) {
               aria-invalid={!!errors.site_name || undefined}
               {...form.register("site_name")}
             />
-            <FieldDescription>Üst şeritte ve künye tablosunda görünür.</FieldDescription>
+            <FieldDescription>
+              Sitenin üst kısmında ve sayfa başlıklarında görünür.
+            </FieldDescription>
             <FieldError errors={[errors.site_name]} />
           </Field>
           <div className="grid gap-6 sm:grid-cols-2">
@@ -59,7 +61,7 @@ export function SettingsForm({ initial }: { initial: SiteSettingsInput }) {
                     folder="site"
                     kind="image"
                     label="Fotoğraf yükle"
-                    hint="Girişte künye tablosunun üstünde görünür."
+                    hint="Girişte, bilgi tablosunun üstünde görünür."
                   />
                 )}
               />

@@ -14,7 +14,7 @@ export default async function SkillsPage() {
     <>
       <PageHeader
         title="Yetenekler"
-        description="Gruplar sitede lejant sütunları olarak çizilir. Değişiklikler anında kaydedilir."
+        description="Her grup sitede kendi başlığıyla bir satır olur. Değişiklikler anında kaydedilir."
       />
       <div className="px-5 py-6 sm:px-8">
         <SkillsEditor initial={groups} />

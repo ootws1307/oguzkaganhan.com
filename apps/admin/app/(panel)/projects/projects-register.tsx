@@ -179,8 +179,8 @@ export function ProjectsRegister({ projects }: { projects: Row[] }) {
         />
       )}
       <p className="mt-4 text-sm text-ink-soft">
-        Yıldız: kapakta ve listenin başında öne çıkar. Sitede ilk öne çıkan proje listenin başında
-        çizilir.
+        Yıldız: projeyi sitede “Öne çıkan” olarak işaretler. Projeler bölümünde “Sadece öne
+        çıkanları listele” açıksa yalnızca bunlar görünür.
       </p>
     </div>
   );
