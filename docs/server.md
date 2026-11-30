@@ -2,6 +2,8 @@
 
 Site, admin paneli, veritabanı ve yüklenen dosyalar tek bir sunucuda (`han`) çalışır. Her parça ayrı bir Docker container'ıdır ve hepsini `docker compose` birlikte yönetir. Tanım dosyası: [`deploy/compose.yml`](../deploy/compose.yml). Sunucuda `/opt/oguzkaganhan` klasöründe durur.
 
+İnternetten gelen istekleri bu proje karşılamaz. Sunucuda 80 ve 443 portlarını dinleyen tek program, sunucudaki bütün sitelerin ortak kullandığı **Caddy**'dir (`/srv/edge`). HTTPS sertifikalarını o alır; `oguzkaganhan.com`'u `web`'e, `admin.oguzkaganhan.com`'u `admin`'e iletir, `/media/...` dosyalarını diskten sunar, `www`'yu ana alan adına yönlendirir. Ortak Caddy hiçbir projeye ait olmadığı için dosyaları hiçbir repoda değil, sadece sunucuda durur; nasıl çalıştığı `/srv/edge/README.md`'de yazar. Bu repo yalnızca kendi site tanımını tutar: [`deploy/oguzkaganhan.caddy`](../deploy/oguzkaganhan.caddy), sunucuda `/srv/edge/sites/` altına kopyalanır.
+
 ## Önce üç kavram
 
 - **İmaj (image):** Bir programın çalışmaya hazır, değişmeyen paketi. Web ve admin imajları GitHub Actions'ta derlenip GitHub Container Registry'ye (ghcr.io) yüklenir; sunucu sadece indirir.
@@ -12,23 +14,23 @@ Site, admin paneli, veritabanı ve yüklenen dosyalar tek bir sunucuda (`han`) �
 
 | Container | Ne yapar | Dışarıya açık mı? |
 |---|---|---|
-| `caddy` | HTTPS sertifikalarını Let's Encrypt'ten alır ve yeniler. `oguzkaganhan.com` isteklerini `web`'e, `admin.oguzkaganhan.com` isteklerini `admin`'e iletir. `/media/...` dosyalarını doğrudan diskten sunar. `www`'yu ana alan adına yönlendirir. | Evet, 80 ve 443 portları. Dışarıya açık tek container bu. |
-| `web` | Herkese açık site (Next.js). Veritabanına `site_reader` rolüyle bağlanır. | Hayır, sadece Caddy üzerinden. |
-| `admin` | Yönetim paneli (Next.js). Veritabanına `app_admin` rolüyle bağlanır, yüklenen dosyaları `media` volume'una yazar, GitHub senkronizasyonunu çalıştırır. | Hayır, sadece Caddy üzerinden. |
+| `web` | Herkese açık site (Next.js). Veritabanına `site_reader` rolüyle bağlanır. | Hayır, sadece ortak Caddy üzerinden. |
+| `admin` | Yönetim paneli (Next.js). Veritabanına `app_admin` rolüyle bağlanır, yüklenen dosyaları `media` volume'una yazar, GitHub senkronizasyonunu çalıştırır. | Hayır, sadece ortak Caddy üzerinden. |
 | `migrate` | Her dağıtımda bir kez çalışıp kapanır. Veritabanı şemasını günceller ve iki rolün şifresini ayarlar. `web` ve `admin` bu iş bitmeden başlamaz. | Hayır. |
 | `db` | Postgres 17. | Hayır. İnternete hiçbir yoldan bağlı değil. |
 
 ## İstek akışı
 
 ```
-tarayıcı ──HTTPS──▶ caddy ──▶ web   ──▶ db  (site_reader: sadece görünür satırlar)
-                         ├──▶ admin ──▶ db  (app_admin: okuma + yazma)
-                         └──▶ /media  (diskteki dosyalar, salt okunur)
+tarayıcı ──HTTPS──▶ ortak caddy ──▶ web   ──▶ db  (site_reader: sadece görünür satırlar)
+                               ├──▶ admin ──▶ db  (app_admin: okuma + yazma)
+                               └──▶ /media  (diskteki dosyalar, salt okunur)
 ```
 
 ## Ağlar
 
-- **`edge`:** Caddy, web ve admin bu ağda. İnternete çıkabilirler (admin GitHub API'sine bağlanır).
+- **`edge`:** Ortak Caddy ile web ve admin bu ağda, Caddy onlara `oguzkaganhan-web` ve `oguzkaganhan-admin` adlarıyla ulaşır. `internal: true`, yani bu ağdan internete çıkılmaz.
+- **`egress`:** Web ve admin'in internete çıkışı (admin GitHub API'sine, web görsel optimizasyonu için medya adresine bağlanır).
 - **`backend`:** db, migrate, web ve admin bu ağda. `internal: true` olduğu için bu ağın dışarıya çıkışı yok. Veritabanı sadece bu ağdan erişilebilir.
 
 ## Güvenlik katmanları
@@ -47,8 +49,9 @@ tarayıcı ──HTTPS──▶ caddy ──▶ web   ──▶ db  (site_reader
 | Volume | İçinde ne var |
 |---|---|
 | `oguzkaganhan_pgdata` | Postgres'in tüm verisi |
-| `oguzkaganhan_media` | Yüklenen görseller ve CV'ler |
-| `oguzkaganhan_caddy_data` | HTTPS sertifikaları |
+| `oguzkaganhan_media` | Yüklenen görseller ve CV'ler (ortak Caddy salt okunur bağlar) |
+
+HTTPS sertifikaları bu projede değil, ortak Caddy'nin `edge_caddy_data` volume'unda durur.
 
 `docker compose down` container'ları siler ama volume'lara dokunmaz. `docker compose down -v` volume'ları da siler, yani **bütün veri gider**.
 

@@ -1,4 +1,4 @@
-# oguzkaganhan.com's sites on the server's shared Caddy (deploy/edge).
+# oguzkaganhan.com's sites on the server's shared Caddy (/srv/edge on the server).
 # Installed as /srv/edge/sites/oguzkaganhan.caddy; reload with
 #   docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile
 

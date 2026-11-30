@@ -5,7 +5,7 @@
 #   migrate  runs once per deploy, before web and admin start
 #   db       Postgres 17, on an internal network with no route outside
 #
-# TLS and routing are done by the server's shared Caddy (deploy/edge), which
+# TLS and routing are done by the server's shared Caddy (/srv/edge on the server), which
 # reaches web and admin over the `edge` network and serves the media volume.
 name: oguzkaganhan
 
@@ -99,7 +99,7 @@ networks:
     internal: true
   # Internet access for the apps (GitHub API, image optimizer).
   egress: {}
-  # Shared with the server's Caddy; created once by deploy/edge (internal, no gateway).
+  # Shared with the server's Caddy (internal, no gateway); see /srv/edge/README.md on the server.
   edge:
     external: true
 
