@@ -1,5 +1,5 @@
 import { type Localized, locales, localizedText } from "@repo/content";
-import type { Json, Tables } from "./database.types";
+import type { Json, Tables } from "./tables";
 
 export type ProjectRow = Tables<"projects"> & { github_repos: Tables<"github_repos"> | null };
 

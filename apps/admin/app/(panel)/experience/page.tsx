@@ -1,4 +1,4 @@
-import { getExperiences } from "@repo/db";
+import { getExperiences } from "@repo/db/server";
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,8 +10,8 @@ import { ExperienceRegister } from "./experience-register";
 export const metadata: Metadata = { title: "Deneyim ve eğitim" };
 
 export default async function ExperiencePage() {
-  const { supabase } = await requireAdmin();
-  const experiences = await getExperiences(supabase);
+  const { db } = await requireAdmin();
+  const experiences = await getExperiences(db);
 
   return (
     <>

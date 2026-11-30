@@ -1,20 +1,23 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
-const supabaseUrl = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321");
+const mediaUrl = new URL(process.env.NEXT_PUBLIC_MEDIA_URL ?? "http://localhost:3002/media");
 
 const nextConfig: NextConfig = {
+  output: "standalone",
+  outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   transpilePackages: ["@repo/content", "@repo/db"],
   images: {
     remotePatterns: [
       {
-        protocol: supabaseUrl.protocol.replace(":", "") as "http" | "https",
-        hostname: supabaseUrl.hostname,
-        port: supabaseUrl.port,
-        pathname: "/storage/v1/object/public/**",
+        protocol: mediaUrl.protocol.replace(":", "") as "http" | "https",
+        hostname: mediaUrl.hostname,
+        port: mediaUrl.port,
+        pathname: `${mediaUrl.pathname.replace(/\/$/, "")}/**`,
       },
     ],
-    // Local Supabase serves images from 127.0.0.1, which the optimizer blocks by default.
+    // Locally, media is served from localhost, which the optimizer blocks by default.
     dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
   },
 };

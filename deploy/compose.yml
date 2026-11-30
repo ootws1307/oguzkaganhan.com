@@ -1,0 +1,110 @@
+# Production stack on the server, in /opt/oguzkaganhan (next to a root-only .env).
+#
+#   web      public site (Next.js), Postgres role site_reader
+#   admin    admin panel (Next.js), Postgres role app_admin, writes the media volume
+#   migrate  runs once per deploy, before web and admin start
+#   db       Postgres 17, on an internal network with no route outside
+#
+# TLS and routing are done by the server's shared Caddy (deploy/edge), which
+# reaches web and admin over the `edge` network and serves the media volume.
+name: oguzkaganhan
+
+x-app: &app
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  environment: &app-env
+    NODE_OPTIONS: --max-old-space-size=192
+    REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
+  mem_limit: 320m
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=30
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+    mem_limit: 256m
+    logging: *logging
+
+  migrate:
+    image: ghcr.io/ootws1307/oguzkaganhan-admin:latest
+    command: ["node", "migrate/migrate.mjs"]
+    restart: "no"
+    environment:
+      MIGRATE_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      SITE_READER_PASSWORD: ${SITE_READER_PASSWORD:?}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?}
+    networks: [backend]
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  web:
+    <<: *app
+    image: ghcr.io/ootws1307/oguzkaganhan-web:latest
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgres://site_reader:${SITE_READER_PASSWORD}@db:5432/postgres
+    networks:
+      backend: {}
+      egress: {}
+      edge:
+        aliases: [oguzkaganhan-web]
+
+  admin:
+    <<: *app
+    image: ghcr.io/ootws1307/oguzkaganhan-admin:latest
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgres://app_admin:${APP_ADMIN_PASSWORD}@db:5432/postgres
+      MEDIA_DIR: /data/media
+      BETTER_AUTH_URL: https://admin.oguzkaganhan.com
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      SYNC_SECRET: ${SYNC_SECRET:?}
+      SITE_URL: https://oguzkaganhan.com
+      WEB_URL: http://web:3000
+    volumes:
+      - media:/data/media
+    networks:
+      backend: {}
+      egress: {}
+      edge:
+        aliases: [oguzkaganhan-admin]
+
+networks:
+  # No gateway: the database cannot reach, or be reached from, outside the stack.
+  backend:
+    internal: true
+  # Internet access for the apps (GitHub API, image optimizer).
+  egress: {}
+  # Shared with the server's Caddy; created once by deploy/edge (internal, no gateway).
+  edge:
+    external: true
+
+volumes:
+  pgdata:
+  # Named explicitly: the shared Caddy mounts it read-only.
+  media:
+    name: oguzkaganhan_media

@@ -1,4 +1,4 @@
-import { getExperiences } from "@repo/db";
+import { getExperiences } from "@repo/db/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Kayıt" };
 
 export default async function ExperienceItemPage({ params }: PageProps<"/experience/[id]">) {
   const { id } = await params;
-  const { supabase } = await requireAdmin();
-  const item = (await getExperiences(supabase)).find((e) => e.id === id);
+  const { db } = await requireAdmin();
+  const item = (await getExperiences(db)).find((e) => e.id === id);
   if (!item) notFound();
 
   return (

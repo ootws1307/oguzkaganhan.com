@@ -17,6 +17,10 @@ import { loadSite } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { buildSections, type SectionEntry } from "@/lib/sections";
 
+// Rendered per request so the image builds without a database; the data itself
+// comes from the tagged cache in lib/data.ts, refreshed when the admin saves.
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }: PageProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};

@@ -1,7 +1,6 @@
 "use client";
 
 import { mediaUrl } from "@repo/db";
-import { createClient } from "@repo/db/browser";
 import { FileText, Upload, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
@@ -23,16 +22,16 @@ function imageSize(file: File): Promise<{ width: number | null; height: number |
   });
 }
 
-/** Uploads straight from the browser to the `media` bucket as the signed-in admin (RLS). */
+/** Sends a file to the panel's media endpoint, which checks the session and the file itself. */
 export async function uploadToMedia(file: File, folder: string): Promise<Uploaded> {
-  const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
-  const path = `${folder}/${crypto.randomUUID()}.${ext}`;
   const size = await imageSize(file);
-  const { error } = await createClient()
-    .storage.from("media")
-    .upload(path, file, { contentType: file.type, cacheControl: "31536000", upsert: false });
-  if (error) throw new Error(error.message);
-  return { path, ...size };
+  const body = new FormData();
+  body.set("file", file);
+  body.set("folder", folder);
+  const res = await fetch("/api/media", { method: "POST", body });
+  const result = (await res.json().catch(() => ({}))) as { path?: string; error?: string };
+  if (!res.ok || !result.path) throw new Error(result.error ?? "Yükleme başarısız.");
+  return { path: result.path, ...size };
 }
 
 /** A drop zone that also works as a plain button (keyboard, click). */

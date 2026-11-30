@@ -1,4 +1,4 @@
-import { getSections } from "@repo/db";
+import { getSections } from "@repo/db/server";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { requireAdmin } from "@/lib/auth";
@@ -7,8 +7,8 @@ import { SectionsRegister } from "./sections-register";
 export const metadata: Metadata = { title: "Bölümler" };
 
 export default async function SectionsPage() {
-  const { supabase } = await requireAdmin();
-  const sections = await getSections(supabase);
+  const { db } = await requireAdmin();
+  const sections = await getSections(db);
 
   return (
     <>

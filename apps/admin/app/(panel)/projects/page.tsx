@@ -1,4 +1,5 @@
-import { type ProjectRow, resolveProject } from "@repo/db";
+import { resolveProject } from "@repo/db";
+import { getProjectRows } from "@repo/db/server";
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,14 +11,9 @@ import { ProjectsRegister } from "./projects-register";
 export const metadata: Metadata = { title: "Projeler" };
 
 export default async function ProjectsPage() {
-  const { supabase } = await requireAdmin();
-  const { data, error } = await supabase
-    .from("projects")
-    .select("*, github_repos(*)")
-    .order("position");
-  if (error) throw error;
+  const { db } = await requireAdmin();
 
-  const rows = (data as ProjectRow[]).map((row) => {
+  const rows = (await getProjectRows(db)).map((row) => {
     const view = resolveProject(row);
     return {
       id: row.id,

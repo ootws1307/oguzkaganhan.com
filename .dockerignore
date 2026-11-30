@@ -1,0 +1,15 @@
+**/node_modules
+**/.next
+**/.turbo
+**/.env*
+!**/.env.example
+.git
+.github
+.claude
+.impeccable
+.migration
+.media
+supabase
+deploy
+docs
+*.md

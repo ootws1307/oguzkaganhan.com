@@ -14,6 +14,10 @@ import { loadProject, loadSite } from "@/lib/data";
 import { formatDate, formatMonthYear, isRecent } from "@/lib/format";
 import { langFor } from "@/lib/lang";
 
+// Rendered per request so the image builds without a database; the data itself
+// comes from the tagged cache in lib/data.ts, refreshed when the admin saves.
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/projects/[slug]">): Promise<Metadata> {

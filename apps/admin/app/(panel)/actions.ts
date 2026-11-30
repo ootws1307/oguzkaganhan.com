@@ -1,12 +1,15 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { runGithubSync } from "@/lib/github-sync";
 import { type ActionResult, failure } from "@/lib/result";
 import { revalidateSite } from "@/lib/revalidate";
+import { editable } from "@/lib/rows";
 
 // Generic row operations shared by every register. Table names are whitelisted
-// here; RLS still decides whether the signed-in user may write at all.
+// here; requireAdmin() decides whether the caller may write at all.
 
 const orderedTables = z.enum([
   "sections",
@@ -44,12 +47,13 @@ export async function reorderRows(table: string, ids: string[]): Promise<ActionR
   try {
     const t = orderedTables.parse(table);
     const list = z.array(z.uuid()).max(500).parse(ids);
-    const { supabase } = await requireAdmin();
-    const results = await Promise.all(
-      list.map((id, position) => supabase.from(t).update({ position }).eq("id", id)),
-    );
-    const failed = results.find((r) => r.error);
-    if (failed?.error) throw failed.error;
+    const { db } = await requireAdmin();
+    const target = editable[t];
+    await db.transaction(async (tx) => {
+      for (const [position, id] of list.entries()) {
+        await tx.update(target).set({ position }).where(eq(target.id, id));
+      }
+    });
     return { ok: true, revalidated: await revalidateSite(tagsFor(t)) };
   } catch (error) {
     return failure(error);
@@ -63,12 +67,12 @@ export async function setVisible(
 ): Promise<ActionResult> {
   try {
     const t = visibleTables.parse(table);
-    const { supabase } = await requireAdmin();
-    const { error } = await supabase
-      .from(t)
-      .update({ is_visible: z.boolean().parse(visible) })
-      .eq("id", z.uuid().parse(id));
-    if (error) throw error;
+    const { db } = await requireAdmin();
+    const target = editable[t];
+    await db
+      .update(target)
+      .set({ is_visible: z.boolean().parse(visible) })
+      .where(eq(target.id, z.uuid().parse(id)));
     return { ok: true, revalidated: await revalidateSite(tagsFor(t)) };
   } catch (error) {
     return failure(error);
@@ -78,28 +82,26 @@ export async function setVisible(
 export async function deleteRow(table: string, id: string): Promise<ActionResult> {
   try {
     const t = deletableTables.parse(table);
-    const { supabase } = await requireAdmin();
-    const { error } = await supabase.from(t).delete().eq("id", z.uuid().parse(id));
-    if (error) throw error;
+    const { db } = await requireAdmin();
+    const target = editable[t];
+    await db.delete(target).where(eq(target.id, z.uuid().parse(id)));
     return { ok: true, revalidated: await revalidateSite(tagsFor(t)) };
   } catch (error) {
     return failure(error);
   }
 }
 
-/** Runs the github-sync edge function as the signed-in admin. */
+/** Runs the GitHub sync now, as the signed-in admin. */
 export async function syncGithub(): Promise<
   ActionResult<{ fetched: number; created: number; removed: number }>
 > {
   try {
-    const { supabase } = await requireAdmin();
-    const { data, error } = await supabase.functions.invoke("github-sync", { method: "POST" });
-    if (error) throw error;
-    if (!data?.ok) throw new Error(data?.error ?? "Senkronizasyon başarısız.");
+    const { db } = await requireAdmin();
+    const result = await runGithubSync(db);
     return {
       ok: true,
-      revalidated: data.revalidated === true,
-      data: { fetched: data.fetched, created: data.created, removed: data.removed },
+      revalidated: result.revalidated,
+      data: { fetched: result.fetched, created: result.created, removed: result.removed },
     };
   } catch (error) {
     return failure(error);

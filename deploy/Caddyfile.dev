@@ -1,0 +1,8 @@
+# Local development: serves uploaded files the way production does.
+:3002 {
+	handle_path /media/* {
+		root * /srv/media
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+}

@@ -1,72 +1,79 @@
-import { type Localized, parseSection, type Section } from "@repo/content";
-import type { Tables } from "./database.types";
-import type { DbClient } from "./env";
+import { parseSection, type Section } from "@repo/content";
+import { asc } from "drizzle-orm";
+import type { Db } from "./client";
+import type { ProjectImage } from "./images";
 import { type ProjectRow, type ProjectView, resolveProject } from "./projects";
+import { contactLinks, experiences, sections, siteSettings } from "./schema";
+import type { Tables } from "./tables";
+import type { Experience, SkillGroup } from "./views";
 
-// These read through whatever client they are given: with the public client they
-// return only visible rows (RLS), with an admin session they return everything.
+// These read through whatever connection they are given. As `site_reader` (the
+// public site) Postgres returns only visible rows; as `app_admin` everything.
 
-export async function getSiteSettings(client: DbClient) {
-  const { data, error } = await client.from("site_settings").select("*").single();
-  if (error) throw error;
-  return data;
+export async function getSiteSettings(client: Db): Promise<Tables<"site_settings">> {
+  const [row] = await client.select().from(siteSettings).limit(1);
+  if (!row) throw new Error("site_settings has no row");
+  return row;
 }
 
-export async function getSections(client: DbClient): Promise<Section[]> {
-  const { data, error } = await client.from("sections").select("*").order("position");
-  if (error) throw error;
-  return data.map(parseSection).filter((s): s is Section => s !== null);
+export async function getSections(client: Db): Promise<Section[]> {
+  const rows = await client.select().from(sections).orderBy(asc(sections.position));
+  return rows.map(parseSection).filter((s): s is Section => s !== null);
 }
 
-const projectSelect = "*, github_repos(*)";
-
-export async function getProjects(client: DbClient): Promise<ProjectView[]> {
-  const { data, error } = await client.from("projects").select(projectSelect).order("position");
-  if (error) throw error;
-  return (data as ProjectRow[]).map(resolveProject);
+export async function getProjects(client: Db): Promise<ProjectView[]> {
+  const rows = await client.query.projects.findMany({
+    with: { github_repos: true },
+    orderBy: (p, { asc }) => [asc(p.position)],
+  });
+  return (rows as ProjectRow[]).map(resolveProject);
 }
 
-export async function getProjectBySlug(
-  client: DbClient,
-  slug: string,
-): Promise<ProjectView | null> {
-  const { data, error } = await client
-    .from("projects")
-    .select(projectSelect)
-    .eq("slug", slug)
-    .maybeSingle();
-  if (error) throw error;
-  return data ? resolveProject(data as ProjectRow) : null;
+export async function getProjectRow(client: Db, id: string): Promise<ProjectRow | null> {
+  const row = await client.query.projects.findFirst({
+    with: { github_repos: true },
+    where: (p, { eq }) => eq(p.id, id),
+  });
+  return (row as ProjectRow | undefined) ?? null;
 }
 
-export type Experience = Omit<Tables<"experiences">, "role" | "description_md"> & {
-  role: Localized<string>;
-  description_md: Localized<string>;
-};
-
-export async function getExperiences(client: DbClient): Promise<Experience[]> {
-  const { data, error } = await client.from("experiences").select("*").order("position");
-  if (error) throw error;
-  return data as Experience[];
+export async function getProjectBySlug(client: Db, slug: string): Promise<ProjectView | null> {
+  const row = await client.query.projects.findFirst({
+    with: { github_repos: true },
+    where: (p, { eq }) => eq(p.slug, slug),
+  });
+  return row ? resolveProject(row as ProjectRow) : null;
 }
 
-export type SkillGroup = Omit<Tables<"skill_groups">, "name"> & {
-  name: Localized<string>;
-  skills: Tables<"skills">[];
-};
-
-export async function getSkillGroups(client: DbClient): Promise<SkillGroup[]> {
-  const { data, error } = await client
-    .from("skill_groups")
-    .select("*, skills(*)")
-    .order("position")
-    .order("position", { referencedTable: "skills" });
-  if (error) throw error;
-  return data as SkillGroup[];
+export async function getProjectImages(client: Db, projectId: string): Promise<ProjectImage[]> {
+  return (await client.query.projectImages.findMany({
+    where: (i, { eq }) => eq(i.project_id, projectId),
+    orderBy: (i, { asc }) => [asc(i.position)],
+  })) as ProjectImage[];
 }
 
-export async function getContactLinks(client: DbClient) {
-  const { data, error } = await client.from("contact_links").select("*").order("position");
-  if (error) throw error;
-  return data;
+export async function getExperiences(client: Db): Promise<Experience[]> {
+  return (await client
+    .select()
+    .from(experiences)
+    .orderBy(asc(experiences.position))) as Experience[];
+}
+
+export async function getSkillGroups(client: Db): Promise<SkillGroup[]> {
+  return (await client.query.skillGroups.findMany({
+    with: { skills: { orderBy: (s, { asc }) => [asc(s.position)] } },
+    orderBy: (g, { asc }) => [asc(g.position)],
+  })) as SkillGroup[];
+}
+
+export async function getContactLinks(client: Db): Promise<Tables<"contact_links">[]> {
+  return client.select().from(contactLinks).orderBy(asc(contactLinks.position));
+}
+
+/** Every project row with its repo, unresolved; the admin list needs both views. */
+export async function getProjectRows(client: Db): Promise<ProjectRow[]> {
+  return (await client.query.projects.findMany({
+    with: { github_repos: true },
+    orderBy: (p, { asc }) => [asc(p.position)],
+  })) as ProjectRow[];
 }

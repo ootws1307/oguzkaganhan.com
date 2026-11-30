@@ -38,7 +38,13 @@
       "a11y": {
         "noLabelWithoutControl": {
           "level": "error",
-          "options": { "inputComponents": ["Input", "Switch", "Textarea"] }
+          "options": {
+            "inputComponents": [
+              "Input",
+              "Switch",
+              "Textarea"
+            ]
+          }
         }
       }
     },
@@ -49,16 +55,11 @@
   },
   "overrides": [
     {
-      "includes": ["apps/admin/components/ui/**"],
-      "linter": { "enabled": false }
-    },
-    {
-      "includes": ["supabase/functions/**"],
+      "includes": [
+        "apps/admin/components/ui/**"
+      ],
       "linter": {
-        "rules": {
-          "style": { "noNonNullAssertion": "off" },
-          "suspicious": { "noUndeclaredEnvVars": "off" }
-        }
+        "enabled": false
       }
     }
   ],

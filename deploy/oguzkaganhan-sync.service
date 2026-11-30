@@ -1,0 +1,9 @@
+[Unit]
+Description=Sync GitHub repositories into oguzkaganhan.com
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The header file holds "x-sync-secret: <SYNC_SECRET>" and is readable by root only.
+ExecStart=/usr/bin/curl -fsS --max-time 180 -X POST -H @/opt/oguzkaganhan/sync.header https://admin.oguzkaganhan.com/api/sync

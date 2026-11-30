@@ -11,9 +11,20 @@ const ERRORS: Record<string, string> = {
   forbidden: "Oturumun var ama yönetici değilsin.",
 };
 
+// Codes GitHub sign-in reports back when it refuses an account that is not the owner's.
+const DENIED = new Set([
+  "signup_disabled",
+  "unable_to_create_user",
+  "account_not_linked",
+  "access_denied",
+]);
+
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error } = await searchParams;
-  const message = typeof error === "string" ? ERRORS[error] : undefined;
+  const message =
+    typeof error === "string"
+      ? (ERRORS[error] ?? (DENIED.has(error) ? ERRORS.denied : ERRORS.callback))
+      : undefined;
 
   return (
     <main className="grid min-h-svh place-items-center p-4">

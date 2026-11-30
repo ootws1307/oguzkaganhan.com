@@ -1,10 +1,15 @@
 "use server";
 
 import { experienceInputSchema } from "@repo/content";
+import { schema } from "@repo/db/server";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { type ActionResult, failure } from "@/lib/result";
 import { revalidateSite } from "@/lib/revalidate";
+import { nextPosition } from "@/lib/rows";
+
+const { experiences } = schema;
 
 export async function saveExperience(
   id: string | null,
@@ -12,28 +17,27 @@ export async function saveExperience(
 ): Promise<ActionResult<{ id: string }>> {
   try {
     const values = experienceInputSchema.parse(input);
-    const { supabase } = await requireAdmin();
+    const { db } = await requireAdmin();
     const row = { ...values, url: values.url || null };
 
     if (id) {
-      const { error } = await supabase.from("experiences").update(row).eq("id", z.uuid().parse(id));
-      if (error) throw error;
+      await db
+        .update(experiences)
+        .set(row)
+        .where(eq(experiences.id, z.uuid().parse(id)));
       return { ok: true, revalidated: await revalidateSite(["experiences"]), data: { id } };
     }
 
-    const { data: last } = await supabase
-      .from("experiences")
-      .select("position")
-      .order("position", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const { data, error } = await supabase
-      .from("experiences")
-      .insert({ ...row, position: (last?.position ?? -1) + 1 })
-      .select("id")
-      .single();
-    if (error) throw error;
-    return { ok: true, revalidated: await revalidateSite(["experiences"]), data: { id: data.id } };
+    const [created] = await db
+      .insert(experiences)
+      .values({ ...row, position: await nextPosition(db, experiences) })
+      .returning({ id: experiences.id });
+    if (!created) throw new Error("Kayıt oluşturulamadı.");
+    return {
+      ok: true,
+      revalidated: await revalidateSite(["experiences"]),
+      data: { id: created.id },
+    };
   } catch (error) {
     return failure(error);
   }

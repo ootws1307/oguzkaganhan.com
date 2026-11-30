@@ -1,4 +1,4 @@
-import { getContactLinks } from "@repo/db";
+import { getContactLinks } from "@repo/db/server";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { requireAdmin } from "@/lib/auth";
@@ -7,8 +7,8 @@ import { ContactEditor } from "./contact-editor";
 export const metadata: Metadata = { title: "İletişim" };
 
 export default async function ContactPage() {
-  const { supabase } = await requireAdmin();
-  const links = await getContactLinks(supabase);
+  const { db } = await requireAdmin();
+  const links = await getContactLinks(db);
 
   return (
     <>

@@ -1,0 +1,28 @@
+# Local development: Postgres and a file server for uploads, reachable only from this Mac.
+# Start with `bun run db:start`; data lives in the named volume below.
+name: oguzkaganhan-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+  media:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:3002:3002"
+    volumes:
+      - ./deploy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
+      - ./.media:/srv/media:ro
+
+volumes:
+  pgdata:

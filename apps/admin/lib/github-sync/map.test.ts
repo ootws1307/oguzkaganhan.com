@@ -7,7 +7,7 @@ import {
   slugify,
   toRepoRow,
   uniqueSlug,
-} from "./map.ts";
+} from "./map";
 
 const repo = (overrides: Partial<GithubApiRepo> = {}): GithubApiRepo => ({
   id: 1,

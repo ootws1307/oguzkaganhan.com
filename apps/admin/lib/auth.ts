@@ -1,18 +1,35 @@
-import { createClient } from "@repo/db/server";
+import { db, schema } from "@repo/db/server";
+import { and, eq } from "drizzle-orm";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { auth, OWNER_GITHUB_ID } from "./better-auth";
 
 /**
- * Every page and server action goes through this. RLS already refuses writes
- * from anyone but the admin; this turns a stale or foreign session into a
- * redirect instead of a silent empty result.
+ * The signed-in owner, or null. Sign-up is closed, so the owner is the only
+ * user; the account check makes a stray session harmless even if that changed.
  */
+export async function currentAdmin() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+
+  const client = db();
+  const [owner] = await client
+    .select({ id: schema.account.id })
+    .from(schema.account)
+    .where(
+      and(
+        eq(schema.account.userId, session.user.id),
+        eq(schema.account.providerId, "github"),
+        eq(schema.account.accountId, OWNER_GITHUB_ID),
+      ),
+    )
+    .limit(1);
+  return owner ? { db: client, session } : null;
+}
+
+/** Every page and server action goes through this. */
 export async function requireAdmin() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/login");
-
-  const { data: isAdmin } = await supabase.rpc("is_admin");
-  if (!isAdmin) redirect("/login?error=forbidden");
-
-  return { supabase, claims: data.claims };
+  const admin = await currentAdmin();
+  if (!admin) redirect("/login?error=forbidden");
+  return admin;
 }

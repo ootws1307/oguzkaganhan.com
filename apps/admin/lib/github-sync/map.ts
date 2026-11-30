@@ -1,5 +1,5 @@
 // Pure mapping from the GitHub REST API to database rows. No I/O here, so it
-// runs the same under Deno (edge function) and Bun (tests).
+// is tested on its own with bun test.
 
 /** The fields we read from `GET /users/{username}/repos`. */
 export type GithubApiRepo = {

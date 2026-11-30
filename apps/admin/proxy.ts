@@ -1,20 +1,21 @@
-import { updateSession } from "@repo/db/proxy";
+import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth/callback"];
+// Sign-in itself, and the sync endpoint the server's timer calls with a secret.
+const PUBLIC_PATHS = ["/login", "/api/auth", "/api/sync"];
 
-/** Refreshes the session on every request and sends signed-out visitors to /login. */
-export default async function proxy(request: NextRequest) {
-  const { response, claims } = await updateSession(request);
+/**
+ * A cheap first gate: no session cookie, no panel. The session itself is
+ * verified against the database by requireAdmin() on every page and action.
+ */
+export default function proxy(request: NextRequest) {
   const isPublic = PUBLIC_PATHS.some((path) => request.nextUrl.pathname.startsWith(path));
+  if (isPublic || getSessionCookie(request)) return NextResponse.next();
 
-  if (!claims && !isPublic) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
-    return NextResponse.redirect(url);
-  }
-  return response;
+  const url = request.nextUrl.clone();
+  url.pathname = "/login";
+  url.search = "";
+  return NextResponse.redirect(url);
 }
 
 export const config = {

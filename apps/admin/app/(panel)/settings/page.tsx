@@ -1,5 +1,5 @@
 import type { Localized } from "@repo/content";
-import { getSiteSettings } from "@repo/db";
+import { getSiteSettings } from "@repo/db/server";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { requireAdmin } from "@/lib/auth";
@@ -8,8 +8,8 @@ import { SettingsForm } from "./settings-form";
 export const metadata: Metadata = { title: "Site ayarları" };
 
 export default async function SettingsPage() {
-  const { supabase } = await requireAdmin();
-  const settings = await getSiteSettings(supabase);
+  const { db } = await requireAdmin();
+  const settings = await getSiteSettings(db);
 
   return (
     <>

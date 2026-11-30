@@ -1,0 +1,47 @@
+# oguzkaganhan.com's sites on the server's shared Caddy (deploy/edge).
+# Installed as /srv/edge/sites/oguzkaganhan.caddy; reload with
+#   docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+
+(oguzkaganhan_security) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-X-Powered-By
+	}
+}
+
+oguzkaganhan.com {
+	import oguzkaganhan_security
+	encode zstd gzip
+
+	# Uploaded files: random names, never overwritten, so cache them for good.
+	handle_path /media/* {
+		root * /srv/oguzkaganhan-media
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		reverse_proxy oguzkaganhan-web:3000
+	}
+}
+
+www.oguzkaganhan.com {
+	redir https://oguzkaganhan.com{uri} 308
+}
+
+admin.oguzkaganhan.com {
+	import oguzkaganhan_security
+	encode zstd gzip
+	header {
+		X-Frame-Options DENY
+		X-Robots-Tag "noindex, nofollow"
+	}
+	# Uploads are capped at 10 MB by the app; leave room for the form around them.
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy oguzkaganhan-admin:3000
+}

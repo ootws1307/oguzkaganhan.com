@@ -1,5 +1,5 @@
 import type { Localized } from "@repo/content";
-import { getProjectImages, type ProjectRow } from "@repo/db";
+import { getProjectImages, getProjectRow } from "@repo/db/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -17,16 +17,11 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const { supabase } = await requireAdmin();
-  const { data } = await supabase
-    .from("projects")
-    .select("*, github_repos(*)")
-    .eq("id", id)
-    .maybeSingle();
-  if (!data) notFound();
-  const row = data as ProjectRow;
+  const { db } = await requireAdmin();
+  const row = await getProjectRow(db, id);
+  if (!row) notFound();
   const repo = row.github_repos;
-  const images = await getProjectImages(supabase, row.id);
+  const images = await getProjectImages(db, row.id);
   const title = text(row.title);
   const ownTitle = title.tr || title.en;
 

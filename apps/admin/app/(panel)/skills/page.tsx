@@ -1,4 +1,4 @@
-import { getSkillGroups } from "@repo/db";
+import { getSkillGroups } from "@repo/db/server";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { requireAdmin } from "@/lib/auth";
@@ -7,8 +7,8 @@ import { SkillsEditor } from "./skills-editor";
 export const metadata: Metadata = { title: "Yetenekler" };
 
 export default async function SkillsPage() {
-  const { supabase } = await requireAdmin();
-  const groups = await getSkillGroups(supabase);
+  const { db } = await requireAdmin();
+  const groups = await getSkillGroups(db);
 
   return (
     <>

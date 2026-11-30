@@ -1,6 +1,8 @@
 "use server";
 
 import { type SectionKey, sectionKeys, sectionSchemas } from "@repo/content";
+import { schema as tables } from "@repo/db/server";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { type ActionResult, failure } from "@/lib/result";
@@ -16,12 +18,11 @@ export async function saveSection(key: SectionKey, input: unknown): Promise<Acti
     });
     const values = schema.parse(input);
 
-    const { supabase } = await requireAdmin();
-    const { error } = await supabase
-      .from("sections")
-      .update({ content: values.content, options: values.options, is_visible: values.is_visible })
-      .eq("key", sectionKey);
-    if (error) throw error;
+    const { db } = await requireAdmin();
+    await db
+      .update(tables.sections)
+      .set({ content: values.content, options: values.options, is_visible: values.is_visible })
+      .where(eq(tables.sections.key, sectionKey));
 
     return { ok: true, revalidated: await revalidateSite(["sections"]) };
   } catch (error) {

@@ -13,9 +13,6 @@ next-env.d.ts
 .DS_Store
 .vercel
 
-# Supabase local
-supabase/.branches
-supabase/.temp
 
 # Local tooling and working notes, not part of the site
 .claude/
@@ -24,3 +21,7 @@ DESIGN.md
 PRODUCT.md
 AGENTS.md
 CLAUDE.md
+
+# One-time export from the old host
+.migration/
+.media/

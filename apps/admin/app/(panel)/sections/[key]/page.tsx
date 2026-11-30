@@ -1,5 +1,5 @@
 import { type SectionKey, sectionKeys } from "@repo/content";
-import { getSections } from "@repo/db";
+import { getSections } from "@repo/db/server";
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -20,8 +20,8 @@ export default async function SectionPage({ params }: PageProps<"/sections/[key]
   const { key } = await params;
   if (!(sectionKeys as readonly string[]).includes(key)) notFound();
 
-  const { supabase } = await requireAdmin();
-  const section = (await getSections(supabase)).find((s) => s.key === key);
+  const { db } = await requireAdmin();
+  const section = (await getSections(db)).find((s) => s.key === key);
   if (!section) notFound();
 
   return (

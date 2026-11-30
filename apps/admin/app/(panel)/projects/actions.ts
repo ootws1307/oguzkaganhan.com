@@ -1,21 +1,25 @@
 "use server";
 
 import { localizedText, projectInputSchema } from "@repo/content";
+import { schema } from "@repo/db/server";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { removeMedia } from "@/lib/media";
 import { type ActionResult, failure } from "@/lib/result";
 import { revalidateSite } from "@/lib/revalidate";
+import { nextPosition } from "@/lib/rows";
 
+const { projects, projectImages } = schema;
 const nullIfEmpty = (v: string) => (v.trim() ? v.trim() : null);
 
 export async function setFeatured(id: string, featured: boolean): Promise<ActionResult> {
   try {
-    const { supabase } = await requireAdmin();
-    const { error } = await supabase
-      .from("projects")
-      .update({ is_featured: z.boolean().parse(featured) })
-      .eq("id", z.uuid().parse(id));
-    if (error) throw error;
+    const { db } = await requireAdmin();
+    await db
+      .update(projects)
+      .set({ is_featured: z.boolean().parse(featured) })
+      .where(eq(projects.id, z.uuid().parse(id)));
     return { ok: true, revalidated: await revalidateSite(["projects"]) };
   } catch (error) {
     return failure(error);
@@ -29,7 +33,7 @@ export async function saveProject(
 ): Promise<ActionResult<{ id: string }>> {
   try {
     const values = projectInputSchema.parse(input);
-    const { supabase } = await requireAdmin();
+    const { db } = await requireAdmin();
     const row = {
       ...values,
       repo_url: nullIfEmpty(values.repo_url),
@@ -38,22 +42,16 @@ export async function saveProject(
 
     let projectId = id;
     if (id) {
-      const { error } = await supabase.from("projects").update(row).eq("id", z.uuid().parse(id));
-      if (error) throw error;
+      await db
+        .update(projects)
+        .set(row)
+        .where(eq(projects.id, z.uuid().parse(id)));
     } else {
-      const { data: last } = await supabase
-        .from("projects")
-        .select("position")
-        .order("position", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      const { data, error } = await supabase
-        .from("projects")
-        .insert({ ...row, source: "custom", position: (last?.position ?? -1) + 1 })
-        .select("id")
-        .single();
-      if (error) throw error;
-      projectId = data.id;
+      const [created] = await db
+        .insert(projects)
+        .values({ ...row, source: "custom", position: await nextPosition(db, projects) })
+        .returning({ id: projects.id });
+      projectId = created?.id ?? null;
     }
 
     return {
@@ -69,19 +67,17 @@ export async function saveProject(
 /** Only hand-added projects can be deleted; GitHub ones would come back on the next sync. */
 export async function deleteProject(id: string): Promise<ActionResult> {
   try {
-    const { supabase } = await requireAdmin();
+    const { db } = await requireAdmin();
     const projectId = z.uuid().parse(id);
-    const { data: images } = await supabase
-      .from("project_images")
-      .select("path")
-      .eq("project_id", projectId);
-    const { error } = await supabase
-      .from("projects")
-      .delete()
-      .eq("id", projectId)
-      .eq("source", "custom");
-    if (error) throw error;
-    if (images?.length) await supabase.storage.from("media").remove(images.map((i) => i.path));
+    const images = await db
+      .select({ path: projectImages.path })
+      .from(projectImages)
+      .where(eq(projectImages.project_id, projectId));
+    const deleted = await db
+      .delete(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.source, "custom")))
+      .returning({ id: projects.id });
+    if (deleted.length > 0) await removeMedia(images.map((i) => i.path));
     return { ok: true, revalidated: await revalidateSite(["projects", "project_images"]) };
   } catch (error) {
     return failure(error);
@@ -100,26 +96,18 @@ export async function addProjectImage(
 ): Promise<ActionResult<{ id: string; position: number }>> {
   try {
     const image = imageInput.parse(input);
-    const { supabase } = await requireAdmin();
+    const { db } = await requireAdmin();
     const pid = z.uuid().parse(projectId);
-    const { data: last } = await supabase
-      .from("project_images")
-      .select("position")
-      .eq("project_id", pid)
-      .order("position", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const position = (last?.position ?? -1) + 1;
-    const { data, error } = await supabase
-      .from("project_images")
-      .insert({ project_id: pid, ...image, position })
-      .select("id")
-      .single();
-    if (error) throw error;
+    const position = await nextPosition(db, projectImages, eq(projectImages.project_id, pid));
+    const [created] = await db
+      .insert(projectImages)
+      .values({ project_id: pid, ...image, position })
+      .returning({ id: projectImages.id });
+    if (!created) throw new Error("Görsel kaydedilemedi.");
     return {
       ok: true,
       revalidated: await revalidateSite(["project_images"]),
-      data: { id: data.id, position },
+      data: { id: created.id, position },
     };
   } catch (error) {
     return failure(error);
@@ -128,12 +116,11 @@ export async function addProjectImage(
 
 export async function updateProjectImageAlt(id: string, alt: unknown): Promise<ActionResult> {
   try {
-    const { supabase } = await requireAdmin();
-    const { error } = await supabase
-      .from("project_images")
-      .update({ alt: localizedText.parse(alt) })
-      .eq("id", z.uuid().parse(id));
-    if (error) throw error;
+    const { db } = await requireAdmin();
+    await db
+      .update(projectImages)
+      .set({ alt: localizedText.parse(alt) })
+      .where(eq(projectImages.id, z.uuid().parse(id)));
     return { ok: true, revalidated: await revalidateSite(["project_images"]) };
   } catch (error) {
     return failure(error);
@@ -142,15 +129,13 @@ export async function updateProjectImageAlt(id: string, alt: unknown): Promise<A
 
 export async function deleteProjectImage(id: string): Promise<ActionResult> {
   try {
-    const { supabase } = await requireAdmin();
-    const { data, error } = await supabase
-      .from("project_images")
-      .delete()
-      .eq("id", z.uuid().parse(id))
-      .select("path")
-      .single();
-    if (error) throw error;
-    await supabase.storage.from("media").remove([data.path]);
+    const { db } = await requireAdmin();
+    const [deleted] = await db
+      .delete(projectImages)
+      .where(eq(projectImages.id, z.uuid().parse(id)))
+      .returning({ path: projectImages.path });
+    if (!deleted) throw new Error("Görsel bulunamadı.");
+    await removeMedia([deleted.path]);
     return { ok: true, revalidated: await revalidateSite(["project_images"]) };
   } catch (error) {
     return failure(error);
