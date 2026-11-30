@@ -2,14 +2,16 @@ import { db, schema } from "@repo/db/server";
 import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth, OWNER_GITHUB_ID } from "./better-auth";
+import { getAuth, OWNER_GITHUB_ID } from "./better-auth";
 
 /**
  * The signed-in owner, or null. Sign-up is closed, so the owner is the only
  * user; the account check makes a stray session harmless even if that changed.
  */
 export async function currentAdmin() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  // Read the request first: it marks the page dynamic before anything touches the database.
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
 
   const client = db();
