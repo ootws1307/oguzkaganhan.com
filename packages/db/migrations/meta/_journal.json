@@ -15,6 +15,13 @@
       "when": 1796040185865,
       "tag": "0001_access",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796654458114,
+      "tag": "0002_store_links",
+      "breakpoints": true
     }
   ]
 }

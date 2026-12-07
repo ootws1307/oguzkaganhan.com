@@ -24,6 +24,8 @@ export type ProjectView = {
   tech: string[];
   repo_url: string | null;
   live_url: string | null;
+  app_store_url: string | null;
+  play_store_url: string | null;
   cover_path: string | null;
   is_featured: boolean;
   is_visible: boolean;
@@ -83,6 +85,8 @@ export function resolveProject(row: ProjectRow): ProjectView {
     tech: row.tech.length > 0 ? row.tech : repoTech,
     repo_url: row.repo_url || repo?.html_url || null,
     live_url: row.live_url || repo?.homepage || null,
+    app_store_url: row.app_store_url,
+    play_store_url: row.play_store_url,
     cover_path: row.cover_path,
     is_featured: row.is_featured,
     is_visible: row.is_visible,

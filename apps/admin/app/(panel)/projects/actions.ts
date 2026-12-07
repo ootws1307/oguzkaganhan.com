@@ -38,6 +38,8 @@ export async function saveProject(
       ...values,
       repo_url: nullIfEmpty(values.repo_url),
       live_url: nullIfEmpty(values.live_url),
+      app_store_url: nullIfEmpty(values.app_store_url),
+      play_store_url: nullIfEmpty(values.play_store_url),
     };
 
     let projectId = id;

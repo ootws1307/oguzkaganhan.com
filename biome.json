@@ -39,11 +39,7 @@
         "noLabelWithoutControl": {
           "level": "error",
           "options": {
-            "inputComponents": [
-              "Input",
-              "Switch",
-              "Textarea"
-            ]
+            "inputComponents": ["Input", "Switch", "Textarea"]
           }
         }
       }
@@ -55,9 +51,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "apps/admin/components/ui/**"
-      ],
+      "includes": ["apps/admin/components/ui/**"],
       "linter": {
         "enabled": false
       }

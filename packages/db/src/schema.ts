@@ -118,6 +118,9 @@ export const projects = pgTable(
     tech: text("tech").array().notNull().default(sql`'{}'`),
     repo_url: text("repo_url"),
     live_url: text("live_url"),
+    // Store pages, for projects that ship as mobile apps.
+    app_store_url: text("app_store_url"),
+    play_store_url: text("play_store_url"),
     cover_path: text("cover_path"),
     is_featured: boolean("is_featured").notNull().default(false),
     is_visible: boolean("is_visible").notNull().default(false),

@@ -94,10 +94,18 @@ export default async function ProjectPage({ params }: PageProps<"/[locale]/proje
       : []),
   ];
 
+  // An app's first action is installing it, so store pages lead when there are any.
+  // Store names are brands: kept in English, or Turkish uppercase would print "İ".
   const links = [
+    project.app_store_url && { href: project.app_store_url, label: "App Store", lang: "en" },
+    project.play_store_url && { href: project.play_store_url, label: "Google Play", lang: "en" },
     project.repo_url && { href: project.repo_url, label: t("source") },
     project.live_url && { href: project.live_url, label: t("live") },
-  ].filter((l): l is { href: string; label: string } => !!l);
+  ].filter((l): l is { href: string; label: string; lang?: string } => !!l);
+
+  // Phone screenshots are tall: consecutive portrait images share a row instead
+  // of each filling the column.
+  const imageGroups = groupImages(images);
 
   return (
     <>
@@ -125,35 +133,33 @@ export default async function ProjectPage({ params }: PageProps<"/[locale]/proje
               <div className="min-w-0 lg:col-span-8">
                 {images.length > 0 && (
                   <section aria-label={t("images")} className="mb-12 space-y-8">
-                    {images.map((image) => {
-                      const alt = pickLocale(image.alt, locale) ?? "";
-                      return (
-                        <figure key={image.id}>
-                          <div
-                            className="relative border border-rule bg-paper-deep"
-                            style={{
-                              aspectRatio:
-                                image.width && image.height
-                                  ? `${image.width} / ${image.height}`
-                                  : "16 / 10",
-                            }}
-                          >
-                            <Image
-                              src={mediaUrl(image.path)}
-                              alt={alt}
-                              fill
-                              sizes="(min-width: 1024px) 60vw, 95vw"
-                              className="object-contain"
+                    {imageGroups.map((group) =>
+                      group.portrait ? (
+                        <div
+                          key={group.images[0]?.id}
+                          className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3"
+                        >
+                          {group.images.map((image) => (
+                            <Screenshot
+                              key={image.id}
+                              image={image}
+                              alt={pickLocale(image.alt, locale) ?? ""}
+                              sizes="(min-width: 1024px) 20vw, (min-width: 640px) 30vw, 45vw"
+                              small
                             />
-                          </div>
-                          {alt && (
-                            <figcaption className="mt-2 text-[0.9375rem] text-ink-faint">
-                              {alt}
-                            </figcaption>
-                          )}
-                        </figure>
-                      );
-                    })}
+                          ))}
+                        </div>
+                      ) : (
+                        group.images.map((image) => (
+                          <Screenshot
+                            key={image.id}
+                            image={image}
+                            alt={pickLocale(image.alt, locale) ?? ""}
+                            sizes="(min-width: 1024px) 60vw, 95vw"
+                          />
+                        ))
+                      ),
+                    )}
                   </section>
                 )}
 
@@ -196,7 +202,8 @@ export default async function ProjectPage({ params }: PageProps<"/[locale]/proje
                               : "border border-rule-strong text-ink hover:border-ink"
                           }`}
                         >
-                          {link.label}
+                          {/* One flex item, or the button's gap would open inside the label. */}
+                          <span lang={link.lang}>{link.label}</span>
                           <ArrowUpRight />
                         </a>
                       ))}
@@ -210,5 +217,53 @@ export default async function ProjectPage({ params }: PageProps<"/[locale]/proje
       </ViewTransition>
       <SiteFooter siteName={site.settings.site_name} />
     </>
+  );
+}
+
+type ProjectImage = NonNullable<Awaited<ReturnType<typeof loadProject>>>["images"][number];
+
+const isPortrait = (image: ProjectImage) =>
+  !!image.width && !!image.height && image.height > image.width;
+
+function groupImages(images: ProjectImage[]) {
+  const groups: { portrait: boolean; images: ProjectImage[] }[] = [];
+  for (const image of images) {
+    const portrait = isPortrait(image);
+    const last = groups.at(-1);
+    if (last && last.portrait === portrait && portrait) last.images.push(image);
+    else groups.push({ portrait, images: [image] });
+  }
+  return groups;
+}
+
+function Screenshot({
+  image,
+  alt,
+  sizes,
+  small = false,
+}: {
+  image: ProjectImage;
+  alt: string;
+  sizes: string;
+  small?: boolean;
+}) {
+  return (
+    <figure>
+      <div
+        className="relative border border-rule bg-paper-deep"
+        style={{
+          aspectRatio: image.width && image.height ? `${image.width} / ${image.height}` : "16 / 10",
+        }}
+      >
+        <Image src={mediaUrl(image.path)} alt={alt} fill sizes={sizes} className="object-contain" />
+      </div>
+      {alt && (
+        <figcaption
+          className={`mt-2 text-ink-faint ${small ? "text-sm leading-snug" : "text-[0.9375rem]"}`}
+        >
+          {alt}
+        </figcaption>
+      )}
+    </figure>
   );
 }

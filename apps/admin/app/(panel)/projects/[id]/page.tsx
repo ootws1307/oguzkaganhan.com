@@ -59,6 +59,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
           tech: row.tech.join(", "),
           repo_url: row.repo_url ?? "",
           live_url: row.live_url ?? "",
+          app_store_url: row.app_store_url ?? "",
+          play_store_url: row.play_store_url ?? "",
           cover_path: row.cover_path,
           is_featured: row.is_featured,
           is_visible: row.is_visible,

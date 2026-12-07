@@ -20,6 +20,8 @@ export const projectInputSchema = z.object({
   tech: z.array(z.string().trim().min(1).max(40)).max(30),
   repo_url: optionalUrl,
   live_url: optionalUrl,
+  app_store_url: optionalUrl,
+  play_store_url: optionalUrl,
   cover_path: z.string().nullable(),
   is_featured: z.boolean(),
   is_visible: z.boolean(),

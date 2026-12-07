@@ -26,6 +26,8 @@ export default async function NewProjectPage() {
           tech: "",
           repo_url: "",
           live_url: "",
+          app_store_url: "",
+          play_store_url: "",
           cover_path: null,
           is_featured: false,
           is_visible: false,

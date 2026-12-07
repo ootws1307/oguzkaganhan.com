@@ -39,6 +39,8 @@ const formSchema = z
     tech: z.string().max(1000),
     repo_url: urlOrEmpty,
     live_url: urlOrEmpty,
+    app_store_url: urlOrEmpty,
+    play_store_url: urlOrEmpty,
     cover_path: z.string().nullable(),
     is_featured: z.boolean(),
     is_visible: z.boolean(),
@@ -248,6 +250,30 @@ export function ProjectForm({
                 {...form.register("live_url")}
               />
               <FieldError errors={[errors.live_url]} />
+            </Field>
+            <Field data-invalid={!!errors.app_store_url || undefined}>
+              <FieldLabel htmlFor="app_store_url">
+                <span lang="en">App Store</span> adresi
+              </FieldLabel>
+              <Input
+                id="app_store_url"
+                placeholder="https://apps.apple.com/app/…"
+                aria-invalid={!!errors.app_store_url || undefined}
+                {...form.register("app_store_url")}
+              />
+              <FieldError errors={[errors.app_store_url]} />
+            </Field>
+            <Field data-invalid={!!errors.play_store_url || undefined}>
+              <FieldLabel htmlFor="play_store_url">
+                <span lang="en">Google Play</span> adresi
+              </FieldLabel>
+              <Input
+                id="play_store_url"
+                placeholder="https://play.google.com/store/apps/details?id=…"
+                aria-invalid={!!errors.play_store_url || undefined}
+                {...form.register("play_store_url")}
+              />
+              <FieldError errors={[errors.play_store_url]} />
             </Field>
             <Field>
               <FieldLabel htmlFor="started_on">Başlangıç</FieldLabel>

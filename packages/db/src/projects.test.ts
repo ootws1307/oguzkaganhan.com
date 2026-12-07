@@ -31,6 +31,8 @@ const base: ProjectRow = {
   tech: [],
   repo_url: null,
   live_url: null,
+  app_store_url: null,
+  play_store_url: null,
   cover_path: null,
   is_featured: false,
   is_visible: true,
